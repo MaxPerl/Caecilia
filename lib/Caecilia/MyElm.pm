@@ -126,6 +126,7 @@ sub _add_spin_with_check {
 	$spinner->min_max_set($opts{min},$opts{max});
 	$spinner->step_set($opts{step});
 	$spinner->label_format_set($opts{fmt});
+	$spinner->editable_set($opts{editable} || 0);
 	
 	if ($opts{value}) {
 		$spinner->value_set($opts{value});

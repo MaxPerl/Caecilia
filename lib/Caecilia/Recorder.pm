@@ -50,7 +50,24 @@ sub new {
 		splitted_midi_file => $app->tmpdir . "/recorder_splitted.mid",
 		abc_file => $app->tmpdir . "/recorder.abc",
 		child_in => "",
-		pid => ""
+		pid => "",
+		midi_device => undef,
+		midi_out_device => undef,
+		midi_measure => undef,
+		midi_tempo => undef,
+		midi_bars => undef,
+		import_midi_file => undef,
+		aul => undef,
+		ppu => undef,
+		k => undef,
+		bpl => undef,
+		split_voice => undef,
+		s => undef,
+		sr => undef,
+		nb => undef,
+		nt => undef,
+		nogr => undef,
+		noly => undef,
 		};
 	bless $recorder_object,$class;
 	
@@ -150,7 +167,7 @@ sub show_record_dialog {
 	###########################
 	my $bars_spinner = _add_spinner($table,
 		"row" => 7, "width" => 2,
-		"max" => 99, "value" => $self->midi_bars() || 10,
+		"max" => 999, "value" => $self->midi_bars() || 100,
 		"label" => "Number of bars to record"
 	);
 	
@@ -360,7 +377,7 @@ sub show_import_midi_dialog {
 	$btn_bx->show(); $table->pack($btn_bx,0,1,4,1);
 	
 	my $fselect_btn = pEFL::Elm::Button->new($btn_bx);
-	$fselect_btn->text_set("Import MIDI Recording");
+	$fselect_btn->text_set($self->import_midi_file() || "Import MIDI Recording");
 	_expand_widget_x($fselect_btn);
 	$fselect_btn->show(); $btn_bx->pack_end($fselect_btn);
 	
@@ -371,7 +388,7 @@ sub show_import_midi_dialog {
 	$select_rec_btn->show(); $btn_bx->pack_end($select_rec_btn);
 
 	$select_rec_btn->smart_callback_add("clicked", sub {$_[0]->text_set("Import MIDI Recording")}, $fselect_btn);
-	$fselect_btn->smart_callback_add("clicked", \&select_midi_file, undef);
+	$fselect_btn->smart_callback_add("clicked", \&select_midi_file, $self);
 	
 	##########################
 	# aul
@@ -380,7 +397,7 @@ sub show_import_midi_dialog {
 	my @auls = ("auto", "2","4","8","16","32", "64");
 	my $aul_combo = _add_combo($table,
 		"row" => 3, "width" => 4,
-		"text" => "auto", "genlist" => \@auls, "frame" => $frame,
+		"text" => $self->aul() || "auto", "genlist" => \@auls, "frame" => $frame,
 		);
 	
 	#########################
@@ -389,7 +406,7 @@ sub show_import_midi_dialog {
 	_add_header($table, 4, "Parts per unit length", 2);
 	my $ppu_combo = _add_combo($table,
 		"row" => 5, "width" => 4,
-		"text" => "auto", "genlist" => \@auls, "frame" => $frame,
+		"text" => $self->ppu() || "auto", "genlist" => \@auls, "frame" => $frame,
 		);
 	
 	########################
@@ -399,7 +416,7 @@ sub show_import_midi_dialog {
 	my @keys = ("auto","0 (C/Am)", "1 (G/Em)", "2 (D/Bm)", "3 (A/F#m)", "4 (E/C#m)", "5 (B/G#m)", "6 (F#/D#m)", "-1 (F/Dm)", "-2 (B/Gm)", "-3 (Eb/Cm)", "-4 (Ab/Fm)", "-5 (Db/Bm)", "-6 (Gb/Ebm)");
 	my $k_combo = _add_combo($table,
 		"row" => 7, "width" => 4,
-		"text" => "auto", "genlist" => \@keys, "frame" => $frame,
+		"text" => $self->k() || "auto", "genlist" => \@keys, "frame" => $frame,
 		);
 	
 	
@@ -423,42 +440,39 @@ sub show_import_midi_dialog {
 	# bpl
 	#########################
 	my ($bpl_check,$bpl_spinner) = _add_spin_with_check($table,
-			value => "", label => "Bars per line/staff", row => 8,
-			min => 0, max => 12, step => 1, fmt => "%1.0f");
+			value => $self->bpl() || "", label => "Bars per line/staff", row => 8,
+			min => 0, max => 12, step => 1, editable => 1, fmt => "%1.0f");
 	
 	##########################
 	# split voice
 	#########################
 	my ($splitv_check,$splitv_spinner) = _add_spin_with_check($table,
-			value => "", label => "Split MIDI file at pitch (C=60!)", row => 9,
-			min => 0, max => 126, step => 1, fmt => "%1.0f");
+			value => $self->split_voice() || "", label => "Split MIDI Recording at pitch (C=60!)", row => 9,
+			min => 0, max => 126, step => 1, editable => 1, fmt => "%1.0f");
 	
 	###########################
 	# s / sr
 	###########################
 	my $s_check = _add_checkoption($table,
-		value => 0, label => "Do not discard very short notes", row => 10);
+		value => $self->s() || 0, label => "Do not discard very short notes", row => 10);
 	
 	my $sr_check = _add_checkoption($table,
-		value => 0, label => "Do not notate short rest", row => 11);
+		value => $self->sr() || 0, label => "Do not notate short rest", row => 11);
 		
 	#########################
 	# -nb / -nt
 	########################
 	my $nb_check = _add_checkoption($table,
-		value => 0, label => "Do not look for broken rhytms", row => 12);
+		value => $self->nb() || 0, label => "Do not look for broken rhytms", row => 12);
 	
 	my $nt_check = _add_checkoption($table,
-		value => 0, label => "Do not look for triplets", column => 2, row => 12);
+		value => $self->nt() || 0, label => "Do not look for triplets", column => 2, row => 12);
 	
 	my $nogr_check = _add_checkoption($table,
-		value => 0, label => "No note grouping", column => 2, row => 10);
+		value => $self->nogr() || 0, label => "No note grouping", column => 2, row => 10);
 		
 	my $noly_check = _add_checkoption($table,
-		value => 0, label => "Supress lyric output", column => 2, row => 11);
-	
-	
-	
+		value => $self->noly() || 0, label => "Supress lyric output", column => 2, row => 11);
 	
 	my %options = (
 		fselect_btn => $fselect_btn,
@@ -521,7 +535,7 @@ sub select_midi_file {
 	$fs->show(); $vbox->pack_end($fs);
 
 
-	$fs->smart_callback_add("done", \&_fs_done, $obj);
+	$fs->smart_callback_add("done", \&_fs_done, [$data,$obj]);
 
 
 	# win 400x400
@@ -533,17 +547,19 @@ sub select_midi_file {
 sub _fs_done {
 	my ($data, $obj, $ev_info) = @_;
 	my $selected = pEFL::ev_info2s($ev_info);
-	$data->text_set($selected) if ($selected);
+	$data->[1]->text_set($selected) if ($selected);
+	$data->[0]->import_midi_file($selected);
 	$obj->top_widget_get()->del();
 
 }
+
 
 sub import_and_open {
 	my ($data,$obj,$e) = @_;
 	
 	my $self = $data->[0];
 	my $opts = $data->[1];
-	
+		
 	my $config = $self->app->settings->load_config();
 	
 	my ($child_exit_status, $error_message) = $self->run_midi2abc($opts);
@@ -585,7 +601,7 @@ sub import_and_replace {
 	
 	my $self = $data->[0];
 	my $opts = $data->[1];
-	
+		
 	my ($child_exit_status, $error_message) = $self->run_midi2abc($opts);
 	
 	my $message;
@@ -648,31 +664,39 @@ sub run_midi2abc {
 	
 	my $config = $self->app->settings->load_config();
 	
-	if (! $opts->{splitv_spinner}->disabled_get() ) {
-		$self->split_midi($opts->{splitv_spinner}->value_get());
-	}
-	
 	my $aul = $opts->{aul_combo}->text_get();
+	$self->aul($aul);
 	my $ppu = $opts->{ppu_combo}->text_get();
+	$self->ppu($ppu);
 	my $key = $opts->{key_combo}->text_get();
 	if ($key ne "auto") {
 		$key =~ s/\(.*\)//;
 	}
+	$self->k($key);
 	#my $measure = $opts->{measure_combo}->text_get();
 	my $bpl = $opts->{bpl_spinner}->disabled_get ? "" : $opts->{bpl_spinner}->value_get();
+	$self->bpl($bpl);
 	my $s = $opts->{s_check}->state_get();
+	$self->s($s);
 	my $sr = $opts->{sr_check}->state_get();
+	$self->sr($sr);
 	my $nb = $opts->{nb_check}->state_get();
+	$self->nb($nb);
 	my $nt = $opts->{nt_check}->state_get();
+	$self->nt($nt);
 	my $nogr = $opts->{nogr_check}->state_get();
+	$self->nogr($nogr);
 	my $noly = $opts->{noly_check}->state_get();
+	$self->noly($noly);
 	
 	my @cmd;
 	my $midi_file;
-	
 	my $fselect = $opts->{fselect_btn}->text_get();
 	if ($fselect eq "Import MIDI Recording") {
-		
+		if (! $opts->{splitv_spinner}->disabled_get() ) {
+			$self->split_midi($opts->{splitv_spinner}->value_get());
+			$self->split_voice($opts->{splitv_spinner}->value_get());
+		}
 		$midi_file = $opts->{splitv_spinner}->disabled_get() ? $self->midi_file() : $self->splitted_midi_file();
 	}
 	else {
@@ -761,7 +785,7 @@ sub AUTOLOAD {
 	my ($self, $newval) = @_;
 	
 	die("No method $AUTOLOAD implemented\n")
-		unless $AUTOLOAD =~m/app|midi_file|splitted_midi_file|abc_file|/;
+		unless $AUTOLOAD =~m/app|midi_file|splitted_midi_file|abc_file|child_in|pid|midi_device|midi_out_device|midi_measure|midi_tempo|midi_bars|import_midi_file|aul|ppu|k|bpl|split_voice|s|sr|nb|nt|nogr|noly/;
 	
 	my $attrib = $AUTOLOAD;
 	$attrib =~ s/.*://;

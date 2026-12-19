@@ -15,6 +15,9 @@ use Caecilia::MyElm qw(_add_header _expand_widget _expand_widget_x _add_entry_wi
 use File::Basename;
 use Encode; 
 
+use pEFL::Ecore::Timer;
+use pEFL::Ecore;
+
 our @ISA = qw(Exporter);
 
 our $AUTOLOAD;
@@ -209,8 +212,11 @@ sub change_tab {
 	else {
 		warn "Warn: This is very curious :-S There is no current tunebook???\n";
 	}
+	
 	my $tunebook = $tabs->[$id];
 	$self->app->current_tunebook($tunebook);
+	
+	$en->smart_callback_add("text,set,done",\&update_pos,$tunebook);
 	
 	$entry->is_change_tab("yes");
 	$entry->set_text($tunebook->content_current_str);
@@ -222,7 +228,44 @@ sub change_tab {
 	# Update toolbar (fill Combobox, change text of mode button, disable buttons etc.);
 	$entry->update_toolbar();
 	
-	$en->focus_set(1);
+	
+	#pEFL::Ecore::Timer->add(0.1, sub {
+	#	$en->focus_set(1);
+	#	my $pos = $tunebook->cursor_pos();
+	#	$en->cursor_pos_set($pos);
+	#}, undef);
+	
+}
+
+# Stellt die gespeicherte Cursor Position auch nach Laden eines langen Textes wieder her
+#
+# Hintergrund: 
+# Bei langen Texten verarbeitet Elm_Entry den Inhalt in Chunks und berechnet das
+# Textblock-Layout asynchron über eigene Ecore-Idler. Zum Zeitpunkt von "text,set,done"
+# ist das Layout oft noch nicht abgeschlossen, so dass cursor_pos_set auf das bis dahin
+# verarbeitete Textende gekappt wird
+sub update_pos {
+	my ($tunebook, $en, $ev_info) = @_;
+	
+	# Callback sofort deregistrieren, damit er nur einmalig pro Ladevorgang greift
+	$en->smart_callback_del("text,set,done",\&update_pos);
+	pEFL::Ecore::Idler->add(sub {
+		$en->focus_set(1);
+		my $pos = $tunebook->cursor_pos();
+		$en->cursor_pos_set($pos);
+		
+		# Prüfen, wie weit der Text aktuell schon geladen wurde
+		my $actual_pos = $en->cursor_pos_get();
+
+        # Solange der Text noch nicht bis $pos geladen wurde, bricht cursor_pos_set
+        # am aktuellen Ende ab. Wir geben 1 (ECORE_CALLBACK_RENEW) zurück, damit der
+        # Idler weiter feuert!
+        if ($actual_pos < $pos) {
+            return ECORE_CALLBACK_RENEW; 
+        }
+		return ECORE_CALLBACK_CANCEL;
+		}, 
+	undef);
 		
 }
 
