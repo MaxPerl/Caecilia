@@ -56,7 +56,7 @@ our @EXPORT = qw(
 	
 );
 
-our $VERSION = '0.27_95';
+our $VERSION = '0.27_96';
 
 our $SELF;
 
