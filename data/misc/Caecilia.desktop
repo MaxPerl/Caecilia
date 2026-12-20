@@ -1,11 +1,9 @@
 [Desktop Entry]
-Version=0.27_95
 Type=Application
-
 Name=Caecilia.pl
 Comment=Editor for the abc notation format written with perl/pEFL
 Categories=AudioVideo;Music;
-
 Icon=io.github.MaxPerl.Caecilia
-Exec=env EINA_LOG_BACKTRACE=0 caecilia.pl
+Exec=env EINA_LOG_BACKTRACE=0 caecilia.pl %f
+MimeType=text/vnd.abc
 Terminal=false
